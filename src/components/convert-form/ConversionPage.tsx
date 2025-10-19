@@ -16,6 +16,7 @@ export default function ConversionPage({ label }: { label: string }) {
     { name: string; url: string }[]
   >([]);
   const [lastFailed, setLastFailed] = useState<boolean>(false);
+  const [uploadComplete, setUploadComplete] = useState<boolean>(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   function handleDrop(e: React.DragEvent) {
@@ -53,18 +54,24 @@ export default function ConversionPage({ label }: { label: string }) {
       xhr.responseType = "blob";
       xhr.upload.onprogress = (event) => {
         if (event.lengthComputable) {
-          setProgress(Math.round((event.loaded / event.total) * 100));
+          const pct = Math.round((event.loaded / event.total) * 100);
+          setProgress(pct);
+          // when upload finishes, show converting state until server responds
+          if (pct === 100) {
+            setUploadComplete(true);
+            setMessage("Converting...");
+          }
         }
       };
       xhr.onload = () => {
         setLoading(false);
+        setUploadComplete(false);
         setProgress(100);
         if (xhr.status === 200) {
           const url = window.URL.createObjectURL(xhr.response);
-          setConvertedFiles((prev) => [
-            { name: `converted.${outputFormat}`, url },
-            ...prev,
-          ]);
+          // use original input filename for converted file entry
+          const outputName = file ? file.name : `converted.${outputFormat}`;
+          setConvertedFiles((prev) => [{ name: outputName, url }, ...prev]);
           setMessage("Conversion completed!");
           setLastFailed(false);
         } else {
@@ -89,13 +96,15 @@ export default function ConversionPage({ label }: { label: string }) {
   return (
     <form
       onSubmit={handleSubmit}
-      className="flex flex-col items-center justify-center min-h-[60vh] gap-6"
+      className="flex flex-col items-center gap-4"
       aria-label="Media conversion form"
     >
       <div
         className={cn(
-          "w-full max-w-md flex flex-col items-center justify-center border-2 border-dashed rounded-xl p-8 bg-white dark:bg-gray-900 transition-colors",
-          file ? "border-primary" : "border-gray-300 dark:border-gray-700"
+          "w-full max-w-lg flex flex-col items-start justify-center border-0 rounded-xl p-4 bg-white dark:bg-gray-900 transition-colors",
+          file
+            ? "ring-2 ring-indigo-500"
+            : "ring-1 ring-gray-200 dark:ring-gray-800"
         )}
         onDrop={handleDrop}
         onDragOver={handleDragOver}
@@ -107,20 +116,31 @@ export default function ConversionPage({ label }: { label: string }) {
         <input
           ref={inputRef}
           type="file"
+          accept="audio/*,video/*"
           className="hidden"
           onChange={handleFileChange}
           aria-label="File input"
         />
-        <span className="text-lg font-medium mb-2">{label}</span>
-        <span className="text-sm text-muted-foreground mb-2">
-          Drag & drop or click to select a file
-        </span>
-        {file && (
-          <span className="text-primary font-semibold">{file.name}</span>
-        )}
+        <div className="flex items-center justify-between w-full mb-2">
+          <div>
+            <span className="text-lg font-medium">{label}</span>
+            <div className="text-xs text-muted-foreground">
+              Drag & drop or click to select a file
+            </div>
+          </div>
+          {file ? (
+            <div className="text-sm text-indigo-600 font-medium truncate max-w-xs text-right">
+              {file.name}
+            </div>
+          ) : (
+            <div className="text-sm text-muted-foreground">
+              No file selected
+            </div>
+          )}
+        </div>
       </div>
 
-      <div className="w-full max-w-md">
+      <div className="w-full max-w-lg flex items-center gap-3">
         <label
           className="block text-sm font-medium mb-1"
           htmlFor="outputFormat"
@@ -144,26 +164,37 @@ export default function ConversionPage({ label }: { label: string }) {
       <Button
         type="submit"
         disabled={loading || !file}
-        className="w-full max-w-md"
+        className="w-full max-w-lg"
       >
         {loading ? "Converting…" : "Convert"}
       </Button>
 
       {loading && (
         <div className="w-full max-w-md">
-          <div className="h-2 bg-gray-200 dark:bg-gray-800 rounded-full overflow-hidden">
-            <div
-              className="h-2 bg-primary rounded-full transition-all"
-              style={{ width: `${progress}%` }}
-              aria-valuenow={progress}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              role="progressbar"
-            />
-          </div>
-          <span className="text-xs text-muted-foreground mt-1 block text-center">
-            Uploading: {progress}%
-          </span>
+          {!uploadComplete ? (
+            <>
+              <div className="h-2 bg-gray-200 dark:bg-gray-800 rounded-full overflow-hidden">
+                <div
+                  className="h-2 bg-primary rounded-full transition-all"
+                  style={{ width: `${progress}%` }}
+                  aria-valuenow={progress}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  role="progressbar"
+                />
+              </div>
+              <span className="text-xs text-muted-foreground mt-1 block text-center">
+                Uploading: {progress}%
+              </span>
+            </>
+          ) : (
+            <div className="flex flex-col items-center gap-2 py-4">
+              <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-primary" />
+              <span className="text-sm text-muted-foreground">
+                Converting… this may take a moment
+              </span>
+            </div>
+          )}
         </div>
       )}
 
