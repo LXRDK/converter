@@ -1,0 +1,18 @@
+version: "3.8"
+services:
+  lx-toolkit:
+    build: .
+    image: lx-toolkit:latest
+    container_name: lx-toolkit
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env.production
+    volumes:
+      - ./public:/app/public:ro
+    healthcheck:
+      test: ["CMD", "curl", "-f", "https://vac.kibertemesgen.com/ || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
