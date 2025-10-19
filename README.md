@@ -34,3 +34,15 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+## Converter backend
+
+This UI expects a separate media conversion backend (not included) which exposes an endpoint like `/convert_media` that accepts a POST with FormData (file) and a query param `output_format`.
+
+The app includes a proxy route at `/api/convert` which forwards uploads to the external converter API. Configure the external API base URL using the `CONVERTER_API` environment variable (see `.env.example`). Example:
+
+```
+CONVERTER_API=http://localhost:3002
+```
+
+When running locally, start the converter backend on the port you set in `CONVERTER_API` and then run the Next dev server.
